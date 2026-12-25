@@ -7,6 +7,7 @@
  *   tool-schema-lint --suggest
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs"
+import { resolve } from "node:path"
 import { lintTools, suggestDescription } from "../src/index.js"
 import { fixDocument } from "../src/fix.js"
 import { unifiedDiff } from "../src/diff.js"
@@ -28,16 +29,27 @@ const argv = process.argv.slice(2)
 
 function parseArgs(args) {
   const opts = { stdin: false, suggest: false, fix: false, dryRun: false, out: null, file: null }
+  const fail = (msg) => { console.error(msg); process.exit(2) }
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === "--stdin") opts.stdin = true
     else if (arg === "--suggest") opts.suggest = true
     else if (arg === "--fix") opts.fix = true
     else if (arg === "--dry-run") opts.dryRun = true
-    else if (arg === "--out") opts.out = args[++i] || null
-    else if (arg.startsWith("--out=")) opts.out = arg.slice("--out=".length)
-    else if (!arg.startsWith("-") && !opts.file) opts.file = arg
+    else if (arg === "--out") {
+      if (!args[i + 1] || args[i + 1].startsWith("-")) fail("--out needs a file")
+      opts.out = args[++i]
+    }
+    else if (arg.startsWith("--out=")) {
+      opts.out = arg.slice("--out=".length)
+      if (!opts.out) fail("--out needs a file")
+    }
+    else if (arg.startsWith("-")) fail(`unknown option: ${arg}`)
+    else if (!opts.file) opts.file = arg
+    else fail(`unexpected argument: ${arg}`)
   }
+  if (opts.dryRun && !opts.fix) fail("--dry-run only works with --fix")
+  if (opts.out && !opts.fix) fail("--out only works with --fix")
   return opts
 }
 
@@ -65,7 +77,14 @@ if (options.stdin) {
 if (options.fix) {
   // Windows editors write a UTF-8 BOM; JSON.parse refuses it.
   const source = raw.replace(/^\uFEFF/, "")
-  const { data, changes } = fixDocument(JSON.parse(source))
+  let parsed
+  try { parsed = JSON.parse(source) } catch (err) {
+    console.error(`invalid JSON: ${err.message}`); process.exit(2)
+  }
+  let data, changes
+  try { ({ data, changes } = fixDocument(parsed)) } catch (err) {
+    console.error(err.message); process.exit(2)
+  }
   if (!changes.length) {
     console.error("no changes: every description already names its inputs")
     process.exit(0)
@@ -75,21 +94,31 @@ if (options.fix) {
     console.error("--fix needs somewhere to write: pass a file, or --out <file> with --stdin")
     process.exit(2)
   }
-  const next = JSON.stringify(data, null, indentOf(source)) + "\n"
+  const eol = source.includes("\r\n") ? "\r\n" : "\n"
+  const next = (JSON.stringify(data, null, indentOf(source)) + "\n").replace(/\n/g, eol)
   process.stdout.write(unifiedDiff(source, next, { aLabel: options.file || "stdin", bLabel: target }))
   if (options.dryRun) {
     console.error(`dry run: ${changes.length} description(s) would change in ${target}`)
     process.exit(0)
   }
-  if (!options.out) {
-    writeFileSync(`${options.file}.bak`, raw)
-    console.error(`original kept as ${options.file}.bak`)
+  const overwritesSource = options.file && resolve(target) === resolve(options.file)
+  if (overwritesSource) {
+    let backup = `${options.file}.bak`
+    for (let n = 1; existsSync(backup); n++) backup = `${options.file}.bak.${n}`
+    writeFileSync(backup, raw)
+    console.error(`original kept as ${backup}`)
   }
   writeFileSync(target, next)
   console.error(`rewrote ${changes.length} description(s) in ${target}`)
   process.exit(0)
 }
-const data = JSON.parse(raw)
+let data
+try { data = JSON.parse(raw.replace(/^\uFEFF/, "")) } catch (err) {
+  console.error(`invalid JSON: ${err.message}`); process.exit(2)
+}
+if (!Array.isArray(data) && !Array.isArray(data?.tools)) {
+  console.error("expected a tool array, or an object with a `tools` array"); process.exit(2)
+}
 const tools = Array.isArray(data) ? data : data.tools || []
 const report = lintTools(tools)
 
