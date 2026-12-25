@@ -18,7 +18,12 @@ function parts(tool) {
 
 /** Rewrite one tool's description. Returns the tool and what changed. */
 export function fixTool(tool) {
-  if (!tool || typeof tool !== "object") return { tool, changes: [] }
+  if (!tool || typeof tool !== "object" || Array.isArray(tool)) {
+    throw new TypeError("each tool must be an object")
+  }
+  if (tool.description !== undefined && typeof tool.description !== "string") {
+    throw new TypeError(`tool "${tool.name ?? "?"}": description must be a string, got ${typeof tool.description}`)
+  }
   const { properties, required } = parts(tool)
   const keys = Object.keys(properties)
 
