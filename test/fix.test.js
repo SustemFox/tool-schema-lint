@@ -166,3 +166,66 @@ test("--fix reads stdin when given --out", () => {
     assert.ok(JSON.parse(readFileSync(target, "utf8")).every((t) => t.description))
   })
 })
+
+test("--fix --out the same file still keeps a backup", () => {
+  const original = JSON.stringify(broken, null, 2) + "\n"
+  withTempFile(original, (file) => {
+    const result = run([file, "--fix", "--out", file])
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(readFileSync(file + ".bak", "utf8"), original)
+  })
+})
+
+test("an existing .bak is never overwritten; the next backup is numbered", () => {
+  const original = JSON.stringify(broken, null, 2) + "\n"
+  withTempFile(original, (file) => {
+    writeFileSync(file + ".bak", "first original")
+    const result = run([file, "--fix"])
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(readFileSync(file + ".bak", "utf8"), "first original")
+    assert.equal(readFileSync(file + ".bak.1", "utf8"), original)
+  })
+})
+
+test("a non-string description is a clean usage error", () => {
+  withTempFile(JSON.stringify([{ name: "x", description: 123 }]), (file) => {
+    const result = run([file, "--fix"])
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /description must be a string/)
+    assert.doesNotMatch(result.stderr, /at .*\.js:/)
+  })
+})
+
+test("invalid JSON and wrong document shape exit 2 without a stack", () => {
+  withTempFile("{not json", (file) => {
+    const result = run([file, "--fix"])
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /invalid JSON/)
+    assert.doesNotMatch(result.stderr, /at .*\.js:/)
+  })
+  withTempFile(JSON.stringify({ nope: true }), (file) => {
+    const result = run([file, "--fix"])
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /tools.*array/)
+  })
+})
+
+test("unknown flags and --dry-run without --fix are usage errors", () => {
+  withTempFile(JSON.stringify(broken), (file) => {
+    assert.equal(run([file, "--bogus"]).status, 2)
+    const result = run([file, "--dry-run"])
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /--dry-run only works with --fix/)
+  })
+})
+
+test("--fix preserves CRLF line endings", () => {
+  const original = JSON.stringify(broken, null, 2).replace(/\n/g, "\r\n") + "\r\n"
+  withTempFile(original, (file) => {
+    const result = run([file, "--fix"])
+    assert.equal(result.status, 0, result.stderr)
+    const next = readFileSync(file, "utf8")
+    assert.ok(next.includes("\r\n"))
+    assert.ok(!/(?<!\r)\n/.test(next), "no bare LF")
+  })
+})
