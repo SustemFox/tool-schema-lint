@@ -64,7 +64,7 @@ tool-schema-lint tools.json --fix             # rewrite in place, original kept 
 tool-schema-lint tools.json --fix --out new.json
 ```
 
-The file keeps its own indentation, and a run with nothing to fix writes nothing. A UTF-8 BOM is accepted.
+The file keeps its own indentation and line endings, and a run with nothing to fix writes nothing. A UTF-8 BOM is accepted. Writing over the source file — in place or via `--out` pointing at it — always keeps a backup first; if `<file>.bak` already exists, the next backup is numbered (`<file>.bak.1`, …) so an earlier original is never overwritten.
 
 ## CLI
 
