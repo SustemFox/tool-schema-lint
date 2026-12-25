@@ -51,7 +51,20 @@ npm i -g @rustemmustafingovua-byte/tool-schema-lint --registry=https://npm.pkg.g
 tool-schema-lint tools.json
 tool-schema-lint --stdin < tools.json
 tool-schema-lint tools.json --suggest
+tool-schema-lint tools.json --fix --dry-run
 ```
+
+### Fix mode
+
+`--fix` rewrites the descriptions it can improve without guessing: a missing one is filled from the same suggestion `--suggest` prints, and a description that never names its inputs gets the hint appended. Your wording survives; defaults, enums and names are left for you to decide.
+
+```bash
+tool-schema-lint tools.json --fix --dry-run   # print the diff, write nothing
+tool-schema-lint tools.json --fix             # rewrite in place, original kept as tools.json.bak
+tool-schema-lint tools.json --fix --out new.json
+```
+
+The file keeps its own indentation, and a run with nothing to fix writes nothing. A UTF-8 BOM is accepted.
 
 ## CLI
 
@@ -62,10 +75,14 @@ USAGE
   tool-schema-lint tools.json
   tool-schema-lint --stdin < tools.json
   tool-schema-lint tools.json --suggest
+  tool-schema-lint tools.json --fix [--dry-run]
 
 COMMANDS / OPTIONS
   --stdin    read the tool list from standard input
   --suggest  print a rewritten description for every tool with findings
+  --fix      rewrite descriptions in place and keep the original as <file>.bak
+  --dry-run  with --fix: print the diff and write nothing
+  --out FILE with --fix: write the result to FILE instead of editing in place
 
 Exit code 1 when a tool has an error-level finding.
 

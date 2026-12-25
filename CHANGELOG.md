@@ -7,6 +7,7 @@ All notable changes to this project follow
 ## [Unreleased]
 
 ### Added
+- `--fix` rewrites descriptions in place, keeps the original as `<file>.bak`, and `--dry-run` prints the diff first
 - see the open issues — anything labelled 💰 Reward can be picked up
 
 ## [0.1.0] - 2026-10-20
