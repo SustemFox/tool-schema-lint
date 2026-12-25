@@ -8,6 +8,7 @@ All notable changes to this project follow
 
 ### Added
 - `--fix` rewrites descriptions in place, keeps the original as `<file>.bak`, and `--dry-run` prints the diff first
+- `--fix` hardening: backup also when `--out` is the source file, existing backups are numbered instead of overwritten, CRLF is preserved, and invalid input or flags are usage errors (exit 2)
 - see the open issues — anything labelled 💰 Reward can be picked up
 
 ## [0.1.0] - 2026-10-20
